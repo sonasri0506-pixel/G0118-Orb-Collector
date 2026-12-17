@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="G0118 Orb Collector">
+    <title>G0118 Orb Collector</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="js/game.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <h1>G0118 Orb Collector</h1>
+    </header>
+
+    <main>
+      <section id="game-container" aria-label="Orb Collector game">
+        <section id="game-hud" aria-label="Game status">
+          <p>Score: <output id="score">0</output></p>
+          <p>Time: <output id="timer">0:00</output></p>
+          <p>Level: <output id="level">1</output></p>
+        </section>
+
+        <canvas id="game-canvas" aria-label="Game play area">
+          Your browser does not support the HTML5 Canvas element.
+        </canvas>
+
+        <nav aria-label="Game controls">
+          <button id="start-button" type="button">Start</button>
+          <button id="pause-button" type="button">Pause</button>
+          <button id="restart-button" type="button">Restart</button>
+        </nav>
+
+        <section id="menu-screen" aria-labelledby="menu-title">
+          <h2 id="menu-title">Ready to play?</h2>
+          <p>Collect orbs and avoid hazards.</p>
+          <button id="menu-start-button" type="button">Start Game</button>
+        </section>
+
+        <section id="game-over-screen" aria-labelledby="game-over-title" hidden>
+          <h2 id="game-over-title">Game Over</h2>
+          <p>Your final score: <output id="final-score">0</output></p>
+          <button id="game-over-restart-button" type="button">Restart</button>
+        </section>
+      </section>
+    </main>
+  </body>
+</html>
