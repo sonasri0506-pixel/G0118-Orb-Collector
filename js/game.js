@@ -334,28 +334,6 @@
     throw new Error("Unable to initialize the 2D canvas rendering context.");
   }
 
-  const scoreOutput = document.getElementById("score");
-  const finalScoreOutput = document.getElementById("final-score");
-
-  if (!(scoreOutput instanceof HTMLOutputElement)) {
-    throw new Error('Score output element "#score" was not found.');
-  }
-
-  if (!(finalScoreOutput instanceof HTMLOutputElement)) {
-    throw new Error('Final score output element "#final-score" was not found.');
-  }
-
-  function updateScoreHud(state) {
-    const displayedScore = String(state.score);
-    scoreOutput.value = displayedScore;
-    scoreOutput.textContent = displayedScore;
-    finalScoreOutput.value = displayedScore;
-    finalScoreOutput.textContent = displayedScore;
-  }
-
-  subscribe(updateScoreHud);
-  updateScoreHud(getState());
-
   if (
     !window.orbCollectorPlayer
     || typeof window.orbCollectorPlayer.createPlayer !== "function"
@@ -392,6 +370,17 @@
   ) {
     throw new Error('Level module "js/levels.js" was not loaded.');
   }
+
+  if (
+    !window.orbCollectorUI
+    || typeof window.orbCollectorUI.createHudUpdater !== "function"
+  ) {
+    throw new Error('UI module "js/ui.js" was not loaded.');
+  }
+
+  const updateHud = window.orbCollectorUI.createHudUpdater();
+  subscribe(updateHud);
+  updateHud(getState());
 
   function resizeCanvas() {
     const width = canvas.clientWidth;
