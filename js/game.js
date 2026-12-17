@@ -21,6 +21,15 @@
       pulseAmplitude: 0.1,
       pulseSpeed: 2.4,
       rotationSpeed: 0.8
+    }),
+    orbs: Object.freeze({
+      count: 3,
+      orbitRadius: 86,
+      orbRadius: 8,
+      edgePadding: 12,
+      angularSpeed: 1,
+      scoreValue: 10,
+      respawnDelaySeconds: 0.8
     })
   });
 
@@ -53,6 +62,7 @@
   const stateListeners = new Set();
   let player = null;
   let centralHazard = null;
+  let orbitingOrbs = null;
 
   function getState() {
     return Object.freeze({ ...gameState });
@@ -104,6 +114,9 @@
     }
     if (centralHazard) {
       centralHazard.reset();
+    }
+    if (orbitingOrbs) {
+      orbitingOrbs.reset();
     }
     notifyStateChange();
     return getState();
@@ -266,6 +279,9 @@
 
         return centralHazard.collidesWith(circle);
       }
+    }),
+    orbs: Object.freeze({
+      getState: () => orbitingOrbs ? orbitingOrbs.getState() : null
     })
   });
 
@@ -295,6 +311,13 @@
     throw new Error('Hazard module "js/hazards.js" was not loaded.');
   }
 
+  if (
+    !window.orbCollectorOrbs
+    || typeof window.orbCollectorOrbs.createOrbitingOrbs !== "function"
+  ) {
+    throw new Error('Orb module "js/orbs.js" was not loaded.');
+  }
+
   function resizeCanvas() {
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
@@ -313,6 +336,9 @@
     }
     if (centralHazard) {
       centralHazard.resize();
+    }
+    if (orbitingOrbs) {
+      orbitingOrbs.resize();
     }
   }
 
@@ -336,6 +362,9 @@
     scanGlow.addColorStop(1, "rgba(98, 239, 255, 0)");
     context.fillStyle = scanGlow;
     context.fillRect(0, scanY - 12, width, 24);
+    if (orbitingOrbs) {
+      orbitingOrbs.render(context);
+    }
     if (player) {
       player.render(context);
     }
@@ -362,6 +391,11 @@
         player.update(deltaTime, keyboardInput.getMovement());
         if (centralHazard.collidesWith(player.getState())) {
           transitionTo(GAME_STATES.LOST);
+        } else if (orbitingOrbs) {
+          const pointsAwarded = orbitingOrbs.update(deltaTime, player.getState());
+          if (pointsAwarded > 0) {
+            addScore(pointsAwarded);
+          }
         }
       }
     }
@@ -375,6 +409,10 @@
   centralHazard = window.orbCollectorHazards.createCentralHazard(
     canvas,
     GAME_CONFIG.hazard
+  );
+  orbitingOrbs = window.orbCollectorOrbs.createOrbitingOrbs(
+    canvas,
+    GAME_CONFIG.orbs
   );
   window.requestAnimationFrame(animationFrame);
 })();
