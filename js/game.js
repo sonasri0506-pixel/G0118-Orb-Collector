@@ -118,6 +118,92 @@
     return () => stateListeners.delete(listener);
   }
 
+  function createKeyboardInput() {
+    const directionsByCode = Object.freeze({
+      KeyW: "up",
+      ArrowUp: "up",
+      KeyS: "down",
+      ArrowDown: "down",
+      KeyA: "left",
+      ArrowLeft: "left",
+      KeyD: "right",
+      ArrowRight: "right"
+    });
+    const validDirections = new Set(["up", "down", "left", "right"]);
+    const pressedCodes = new Set();
+
+    function isEditableTarget(target) {
+      return target instanceof HTMLElement
+        && (target.isContentEditable
+          || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+    }
+
+    function handleKeyDown(event) {
+      if (!directionsByCode[event.code] || isEditableTarget(event.target)) {
+        return;
+      }
+
+      if (event.cancelable) {
+        event.preventDefault();
+      }
+      pressedCodes.add(event.code);
+    }
+
+    function handleKeyUp(event) {
+      if (!directionsByCode[event.code]) {
+        return;
+      }
+
+      if (event.cancelable && !isEditableTarget(event.target)) {
+        event.preventDefault();
+      }
+      pressedCodes.delete(event.code);
+    }
+
+    function clearPressedKeys() {
+      pressedCodes.clear();
+    }
+
+    function isPressed(direction) {
+      if (!validDirections.has(direction)) {
+        throw new RangeError(`Unknown movement direction: ${direction}`);
+      }
+
+      return Array.from(pressedCodes)
+        .some((code) => directionsByCode[code] === direction);
+    }
+
+    function getMovement() {
+      const horizontal = Number(isPressed("right")) - Number(isPressed("left"));
+      const vertical = Number(isPressed("down")) - Number(isPressed("up"));
+      const magnitude = Math.hypot(horizontal, vertical) || 1;
+
+      return Object.freeze({
+        x: horizontal / magnitude,
+        y: vertical / magnitude
+      });
+    }
+
+    function handleVisibilityChange() {
+      if (document.hidden) {
+        clearPressedKeys();
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("keyup", handleKeyUp);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("blur", clearPressedKeys);
+
+    return Object.freeze({
+      isPressed,
+      getMovement,
+      clear: clearPressedKeys
+    });
+  }
+
+  const keyboardInput = createKeyboardInput();
+
   function updateGameState(deltaTime) {
     if (gameState.status !== GAME_STATES.PLAYING) {
       return;
@@ -143,7 +229,8 @@
     lose: () => transitionTo(GAME_STATES.LOST),
     reset: resetGame,
     setLevel,
-    addScore
+    addScore,
+    input: keyboardInput
   });
 
   const canvas = document.getElementById("game-canvas");
