@@ -1,6 +1,151 @@
 (() => {
   "use strict";
 
+  const GAME_CONFIG = Object.freeze({
+    initialLevel: 1,
+    levelCount: 2,
+    initialScore: 0,
+    initialTimer: 0,
+    maxDeltaTimeSeconds: 0.1,
+    scanCycleSeconds: 8
+  });
+
+  const GAME_STATES = Object.freeze({
+    MENU: "menu",
+    PLAYING: "playing",
+    PAUSED: "paused",
+    WON: "won",
+    LOST: "lost"
+  });
+
+  const ALLOWED_TRANSITIONS = Object.freeze({
+    [GAME_STATES.MENU]: Object.freeze([GAME_STATES.PLAYING]),
+    [GAME_STATES.PLAYING]: Object.freeze([
+      GAME_STATES.PAUSED,
+      GAME_STATES.WON,
+      GAME_STATES.LOST
+    ]),
+    [GAME_STATES.PAUSED]: Object.freeze([GAME_STATES.PLAYING]),
+    [GAME_STATES.WON]: Object.freeze([GAME_STATES.MENU]),
+    [GAME_STATES.LOST]: Object.freeze([GAME_STATES.MENU])
+  });
+
+  const gameState = {
+    status: GAME_STATES.MENU,
+    currentLevel: GAME_CONFIG.initialLevel,
+    score: GAME_CONFIG.initialScore,
+    timer: GAME_CONFIG.initialTimer
+  };
+  const stateListeners = new Set();
+
+  function getState() {
+    return Object.freeze({ ...gameState });
+  }
+
+  function notifyStateChange() {
+    const snapshot = getState();
+    stateListeners.forEach((listener) => listener(snapshot));
+  }
+
+  function transitionTo(nextStatus) {
+    if (!Object.values(GAME_STATES).includes(nextStatus)) {
+      throw new RangeError(`Unknown game state: ${nextStatus}`);
+    }
+
+    if (!ALLOWED_TRANSITIONS[gameState.status].includes(nextStatus)) {
+      throw new Error(`Cannot transition from "${gameState.status}" to "${nextStatus}".`);
+    }
+
+    gameState.status = nextStatus;
+    notifyStateChange();
+    return getState();
+  }
+
+  function startGame() {
+    if (gameState.status !== GAME_STATES.MENU) {
+      throw new Error("A game can only start from the menu.");
+    }
+
+    return transitionTo(GAME_STATES.PLAYING);
+  }
+
+  function resumeGame() {
+    if (gameState.status !== GAME_STATES.PAUSED) {
+      throw new Error("A game can only resume while paused.");
+    }
+
+    return transitionTo(GAME_STATES.PLAYING);
+  }
+
+  function resetGame() {
+    gameState.status = GAME_STATES.MENU;
+    gameState.currentLevel = GAME_CONFIG.initialLevel;
+    gameState.score = GAME_CONFIG.initialScore;
+    gameState.timer = GAME_CONFIG.initialTimer;
+    notifyStateChange();
+    return getState();
+  }
+
+  function setLevel(level) {
+    if (!Number.isInteger(level) || level < 1 || level > GAME_CONFIG.levelCount) {
+      throw new RangeError(`Level must be an integer from 1 to ${GAME_CONFIG.levelCount}.`);
+    }
+
+    if (gameState.currentLevel !== level) {
+      gameState.currentLevel = level;
+      notifyStateChange();
+    }
+
+    return getState();
+  }
+
+  function addScore(points) {
+    if (!Number.isFinite(points) || points < 0) {
+      throw new RangeError("Score points must be a non-negative finite number.");
+    }
+
+    gameState.score += points;
+    notifyStateChange();
+    return getState();
+  }
+
+  function subscribe(listener) {
+    if (typeof listener !== "function") {
+      throw new TypeError("State listener must be a function.");
+    }
+
+    stateListeners.add(listener);
+    return () => stateListeners.delete(listener);
+  }
+
+  function updateGameState(deltaTime) {
+    if (gameState.status !== GAME_STATES.PLAYING) {
+      return;
+    }
+
+    const previousWholeSecond = Math.floor(gameState.timer);
+    gameState.timer += Math.min(deltaTime, GAME_CONFIG.maxDeltaTimeSeconds);
+
+    if (Math.floor(gameState.timer) !== previousWholeSecond) {
+      notifyStateChange();
+    }
+  }
+
+  window.orbCollectorGame = Object.freeze({
+    config: GAME_CONFIG,
+    states: GAME_STATES,
+    getState,
+    subscribe,
+    start: startGame,
+    pause: () => transitionTo(GAME_STATES.PAUSED),
+    resume: resumeGame,
+    win: () => transitionTo(GAME_STATES.WON),
+    lose: () => transitionTo(GAME_STATES.LOST),
+    reset: resetGame,
+    setLevel,
+    addScore
+  });
+
   const canvas = document.getElementById("game-canvas");
 
   if (!(canvas instanceof HTMLCanvasElement)) {
@@ -36,7 +181,8 @@
     context.clearRect(0, 0, width, height);
     elapsedTime += deltaTime;
 
-    const scanY = (elapsedTime % 8) / 8 * height;
+    const scanY = (elapsedTime % GAME_CONFIG.scanCycleSeconds)
+      / GAME_CONFIG.scanCycleSeconds * height;
     const scanGlow = context.createLinearGradient(0, scanY - 12, 0, scanY + 12);
     scanGlow.addColorStop(0, "rgba(98, 239, 255, 0)");
     scanGlow.addColorStop(0.5, "rgba(98, 239, 255, 0.045)");
@@ -50,9 +196,13 @@
   function animationFrame(timestamp) {
     const deltaTime = previousFrameTime === null
       ? 0
-      : Math.min((timestamp - previousFrameTime) / 1000, 0.1);
+      : Math.min(
+        (timestamp - previousFrameTime) / 1000,
+        GAME_CONFIG.maxDeltaTimeSeconds
+      );
     previousFrameTime = timestamp;
 
+    updateGameState(deltaTime);
     render(deltaTime);
     window.requestAnimationFrame(animationFrame);
   }
