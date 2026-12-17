@@ -10,9 +10,17 @@
     scanCycleSeconds: 8,
     player: Object.freeze({
       radius: 12,
+      spawnOffsetY: 72,
       maxSpeed: 250,
       acceleration: 900,
       deceleration: 1100
+    }),
+    hazard: Object.freeze({
+      collisionRadius: 26,
+      visualRadius: 32,
+      pulseAmplitude: 0.1,
+      pulseSpeed: 2.4,
+      rotationSpeed: 0.8
     })
   });
 
@@ -44,6 +52,7 @@
   };
   const stateListeners = new Set();
   let player = null;
+  let centralHazard = null;
 
   function getState() {
     return Object.freeze({ ...gameState });
@@ -92,6 +101,9 @@
     keyboardInput.clear();
     if (player) {
       player.reset();
+    }
+    if (centralHazard) {
+      centralHazard.reset();
     }
     notifyStateChange();
     return getState();
@@ -244,6 +256,16 @@
     input: keyboardInput,
     player: Object.freeze({
       getState: () => player ? player.getState() : null
+    }),
+    centralHazard: Object.freeze({
+      getState: () => centralHazard ? centralHazard.getState() : null,
+      collidesWith: (circle) => {
+        if (!centralHazard) {
+          throw new Error("Central hazard is not initialized.");
+        }
+
+        return centralHazard.collidesWith(circle);
+      }
     })
   });
 
@@ -266,6 +288,13 @@
     throw new Error('Player module "js/player.js" was not loaded.');
   }
 
+  if (
+    !window.orbCollectorHazards
+    || typeof window.orbCollectorHazards.createCentralHazard !== "function"
+  ) {
+    throw new Error('Hazard module "js/hazards.js" was not loaded.');
+  }
+
   function resizeCanvas() {
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
@@ -282,6 +311,9 @@
     if (player) {
       player.resize();
     }
+    if (centralHazard) {
+      centralHazard.resize();
+    }
   }
 
   let elapsedTime = 0;
@@ -291,6 +323,10 @@
     const height = canvas.clientHeight;
     context.clearRect(0, 0, width, height);
     elapsedTime += deltaTime;
+
+    if (centralHazard) {
+      centralHazard.render(context);
+    }
 
     const scanY = (elapsedTime % GAME_CONFIG.scanCycleSeconds)
       / GAME_CONFIG.scanCycleSeconds * height;
@@ -317,8 +353,17 @@
     previousFrameTime = timestamp;
 
     updateGameState(deltaTime);
-    if (gameState.status === GAME_STATES.PLAYING && player) {
-      player.update(deltaTime, keyboardInput.getMovement());
+    if (gameState.status === GAME_STATES.PLAYING) {
+      if (centralHazard) {
+        centralHazard.update(deltaTime);
+      }
+
+      if (player) {
+        player.update(deltaTime, keyboardInput.getMovement());
+        if (centralHazard.collidesWith(player.getState())) {
+          transitionTo(GAME_STATES.LOST);
+        }
+      }
     }
     render(deltaTime);
     window.requestAnimationFrame(animationFrame);
@@ -327,5 +372,9 @@
   window.addEventListener("resize", resizeCanvas);
   resizeCanvas();
   player = window.orbCollectorPlayer.createPlayer(canvas, GAME_CONFIG.player);
+  centralHazard = window.orbCollectorHazards.createCentralHazard(
+    canvas,
+    GAME_CONFIG.hazard
+  );
   window.requestAnimationFrame(animationFrame);
 })();

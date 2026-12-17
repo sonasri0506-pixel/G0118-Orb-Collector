@@ -9,10 +9,12 @@
     if (
       !config
       || !Number.isFinite(config.radius)
+      || !Number.isFinite(config.spawnOffsetY)
       || !Number.isFinite(config.maxSpeed)
       || !Number.isFinite(config.acceleration)
       || !Number.isFinite(config.deceleration)
       || config.radius <= 0
+      || config.spawnOffsetY < 0
       || config.maxSpeed <= 0
       || config.acceleration <= 0
       || config.deceleration <= 0
@@ -21,7 +23,7 @@
     }
 
     let x = canvas.clientWidth / 2;
-    let y = canvas.clientHeight / 2;
+    let y = canvas.clientHeight / 2 + config.spawnOffsetY;
     let velocityX = 0;
     let velocityY = 0;
 
@@ -51,6 +53,8 @@
         velocityY = Math.min(0, velocityY);
       }
     }
+
+    constrainToArena();
 
     function getState() {
       return Object.freeze({
@@ -137,9 +141,10 @@
 
     function reset() {
       x = canvas.clientWidth / 2;
-      y = canvas.clientHeight / 2;
+      y = canvas.clientHeight / 2 + config.spawnOffsetY;
       velocityX = 0;
       velocityY = 0;
+      constrainToArena();
       return getState();
     }
 
