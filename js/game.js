@@ -7,7 +7,13 @@
     initialScore: 0,
     initialTimer: 0,
     maxDeltaTimeSeconds: 0.1,
-    scanCycleSeconds: 8
+    scanCycleSeconds: 8,
+    player: Object.freeze({
+      radius: 12,
+      maxSpeed: 250,
+      acceleration: 900,
+      deceleration: 1100
+    })
   });
 
   const GAME_STATES = Object.freeze({
@@ -37,6 +43,7 @@
     timer: GAME_CONFIG.initialTimer
   };
   const stateListeners = new Set();
+  let player = null;
 
   function getState() {
     return Object.freeze({ ...gameState });
@@ -82,6 +89,10 @@
     gameState.currentLevel = GAME_CONFIG.initialLevel;
     gameState.score = GAME_CONFIG.initialScore;
     gameState.timer = GAME_CONFIG.initialTimer;
+    keyboardInput.clear();
+    if (player) {
+      player.reset();
+    }
     notifyStateChange();
     return getState();
   }
@@ -230,7 +241,10 @@
     reset: resetGame,
     setLevel,
     addScore,
-    input: keyboardInput
+    input: keyboardInput,
+    player: Object.freeze({
+      getState: () => player ? player.getState() : null
+    })
   });
 
   const canvas = document.getElementById("game-canvas");
@@ -243,6 +257,13 @@
 
   if (!context) {
     throw new Error("Unable to initialize the 2D canvas rendering context.");
+  }
+
+  if (
+    !window.orbCollectorPlayer
+    || typeof window.orbCollectorPlayer.createPlayer !== "function"
+  ) {
+    throw new Error('Player module "js/player.js" was not loaded.');
   }
 
   function resizeCanvas() {
@@ -258,6 +279,9 @@
     }
 
     context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    if (player) {
+      player.resize();
+    }
   }
 
   let elapsedTime = 0;
@@ -276,6 +300,9 @@
     scanGlow.addColorStop(1, "rgba(98, 239, 255, 0)");
     context.fillStyle = scanGlow;
     context.fillRect(0, scanY - 12, width, 24);
+    if (player) {
+      player.render(context);
+    }
   }
 
   let previousFrameTime = null;
@@ -290,11 +317,15 @@
     previousFrameTime = timestamp;
 
     updateGameState(deltaTime);
+    if (gameState.status === GAME_STATES.PLAYING && player) {
+      player.update(deltaTime, keyboardInput.getMovement());
+    }
     render(deltaTime);
     window.requestAnimationFrame(animationFrame);
   }
 
   window.addEventListener("resize", resizeCanvas);
   resizeCanvas();
+  player = window.orbCollectorPlayer.createPlayer(canvas, GAME_CONFIG.player);
   window.requestAnimationFrame(animationFrame);
 })();
