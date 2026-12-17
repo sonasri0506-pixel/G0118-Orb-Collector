@@ -334,6 +334,28 @@
     throw new Error("Unable to initialize the 2D canvas rendering context.");
   }
 
+  const scoreOutput = document.getElementById("score");
+  const finalScoreOutput = document.getElementById("final-score");
+
+  if (!(scoreOutput instanceof HTMLOutputElement)) {
+    throw new Error('Score output element "#score" was not found.');
+  }
+
+  if (!(finalScoreOutput instanceof HTMLOutputElement)) {
+    throw new Error('Final score output element "#final-score" was not found.');
+  }
+
+  function updateScoreHud(state) {
+    const displayedScore = String(state.score);
+    scoreOutput.value = displayedScore;
+    scoreOutput.textContent = displayedScore;
+    finalScoreOutput.value = displayedScore;
+    finalScoreOutput.textContent = displayedScore;
+  }
+
+  subscribe(updateScoreHud);
+  updateScoreHud(getState());
+
   if (
     !window.orbCollectorPlayer
     || typeof window.orbCollectorPlayer.createPlayer !== "function"
