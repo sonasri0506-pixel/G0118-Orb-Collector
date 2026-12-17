@@ -6,6 +6,11 @@
       throw new TypeError("Player requires an HTML canvas element.");
     }
 
+    const collision = window.orbCollectorCollision;
+    if (!collision || typeof collision.resolveCircleRectangle !== "function") {
+      throw new Error('Collision module "js/collision.js" was not loaded.');
+    }
+
     if (
       !config
       || !Number.isFinite(config.radius)
@@ -68,7 +73,7 @@
       });
     }
 
-    function update(deltaTime, movement) {
+    function update(deltaTime, movement, obstacles) {
       if (!Number.isFinite(deltaTime) || deltaTime < 0) {
         throw new RangeError("Player delta time must be a non-negative finite number.");
       }
@@ -79,6 +84,10 @@
         || !Number.isFinite(movement.y)
       ) {
         throw new TypeError("Player movement must contain finite x and y values.");
+      }
+
+      if (!Array.isArray(obstacles)) {
+        throw new TypeError("Player obstacles must be an array of rectangles.");
       }
 
       const inputMagnitude = Math.hypot(movement.x, movement.y);
@@ -109,6 +118,24 @@
 
       x += velocityX * deltaTime;
       y += velocityY * deltaTime;
+
+      for (const obstacle of obstacles) {
+        const resolution = collision.resolveCircleRectangle(getState(), obstacle);
+        if (!resolution) {
+          continue;
+        }
+
+        x = resolution.x;
+        y = resolution.y;
+        const velocityIntoSurface = velocityX * resolution.normalX
+          + velocityY * resolution.normalY;
+
+        if (velocityIntoSurface < 0) {
+          velocityX -= resolution.normalX * velocityIntoSurface;
+          velocityY -= resolution.normalY * velocityIntoSurface;
+        }
+      }
+
       constrainToArena();
     }
 

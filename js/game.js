@@ -82,6 +82,7 @@
   let player = null;
   let centralHazard = null;
   let orbitingOrbs = null;
+  let levelLayout = null;
 
   function getState() {
     return Object.freeze({ ...gameState });
@@ -137,6 +138,13 @@
     if (orbitingOrbs) {
       orbitingOrbs.reset();
     }
+    if (levelLayout) {
+      levelLayout = window.orbCollectorLevels.createLayout(
+        gameState.currentLevel,
+        canvas.clientWidth,
+        canvas.clientHeight
+      );
+    }
     notifyStateChange();
     return getState();
   }
@@ -148,6 +156,13 @@
 
     if (gameState.currentLevel !== level) {
       gameState.currentLevel = level;
+      if (levelLayout) {
+        levelLayout = window.orbCollectorLevels.createLayout(
+          level,
+          canvas.clientWidth,
+          canvas.clientHeight
+        );
+      }
       notifyStateChange();
     }
 
@@ -301,6 +316,9 @@
     }),
     orbs: Object.freeze({
       getState: () => orbitingOrbs ? orbitingOrbs.getState() : null
+    }),
+    level: Object.freeze({
+      getState: () => levelLayout
     })
   });
 
@@ -337,6 +355,22 @@
     throw new Error('Orb module "js/orbs.js" was not loaded.');
   }
 
+  if (
+    !window.orbCollectorCollision
+    || typeof window.orbCollectorCollision.circlesIntersect !== "function"
+    || typeof window.orbCollectorCollision.resolveCircleRectangle !== "function"
+  ) {
+    throw new Error('Collision module "js/collision.js" was not loaded.');
+  }
+
+  if (
+    !window.orbCollectorLevels
+    || typeof window.orbCollectorLevels.createLayout !== "function"
+    || typeof window.orbCollectorLevels.render !== "function"
+  ) {
+    throw new Error('Level module "js/levels.js" was not loaded.');
+  }
+
   function resizeCanvas() {
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
@@ -350,6 +384,13 @@
     }
 
     context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    if (levelLayout) {
+      levelLayout = window.orbCollectorLevels.createLayout(
+        gameState.currentLevel,
+        width,
+        height
+      );
+    }
     if (player) {
       player.resize();
     }
@@ -369,6 +410,9 @@
     context.clearRect(0, 0, width, height);
     elapsedTime += deltaTime;
 
+    if (levelLayout) {
+      window.orbCollectorLevels.render(context, levelLayout);
+    }
     if (centralHazard) {
       centralHazard.render(context);
     }
@@ -407,7 +451,11 @@
       }
 
       if (player) {
-        player.update(deltaTime, keyboardInput.getMovement());
+        player.update(
+          deltaTime,
+          keyboardInput.getMovement(),
+          levelLayout ? levelLayout.obstacles : []
+        );
         if (centralHazard.collidesWith(player.getState())) {
           transitionTo(GAME_STATES.LOST);
         } else if (orbitingOrbs) {
@@ -424,6 +472,11 @@
 
   window.addEventListener("resize", resizeCanvas);
   resizeCanvas();
+  levelLayout = window.orbCollectorLevels.createLayout(
+    gameState.currentLevel,
+    canvas.clientWidth,
+    canvas.clientHeight
+  );
   player = window.orbCollectorPlayer.createPlayer(canvas, GAME_CONFIG.player);
   centralHazard = window.orbCollectorHazards.createCentralHazard(
     canvas,

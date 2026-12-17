@@ -6,6 +6,11 @@
       throw new TypeError("Central hazard requires an HTML canvas element.");
     }
 
+    const collision = window.orbCollectorCollision;
+    if (!collision || typeof collision.circlesIntersect !== "function") {
+      throw new Error('Collision module "js/collision.js" was not loaded.');
+    }
+
     if (
       !config
       || !Number.isFinite(config.collisionRadius)
@@ -122,23 +127,12 @@
     }
 
     function collidesWith(circle) {
-      if (
-        !circle
-        || !Number.isFinite(circle.x)
-        || !Number.isFinite(circle.y)
-        || !Number.isFinite(circle.radius)
-        || circle.radius < 0
-      ) {
-        throw new TypeError("Collision checks require a circle with finite coordinates and radius.");
-      }
-
       const hazard = getState();
-      const combinedRadius = hazard.collisionRadius + circle.radius;
-      const differenceX = hazard.x - circle.x;
-      const differenceY = hazard.y - circle.y;
-
-      return differenceX * differenceX + differenceY * differenceY
-        <= combinedRadius * combinedRadius;
+      return collision.circlesIntersect({
+        x: hazard.x,
+        y: hazard.y,
+        radius: hazard.collisionRadius
+      }, circle);
     }
 
     function reset() {

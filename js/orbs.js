@@ -8,6 +8,11 @@
       throw new TypeError("Orbiting orbs require an HTML canvas element.");
     }
 
+    const collision = window.orbCollectorCollision;
+    if (!collision || typeof collision.circlesIntersect !== "function") {
+      throw new Error('Collision module "js/collision.js" was not loaded.');
+    }
+
     if (
       !config
       || !Array.isArray(config.orbs)
@@ -94,6 +99,14 @@
       };
     }
 
+    function overlapsPlayer(orb, orbitScale, player) {
+      const position = getOrbPosition(orb, orbitScale);
+      return collision.circlesIntersect(
+        { ...position, radius: config.orbRadius },
+        player
+      );
+    }
+
     function getState() {
       const orbitScale = getOrbitScale();
       const orbStates = orbs.map((orb) => {
@@ -143,7 +156,10 @@
 
         if (!orb.active) {
           orb.respawnTimer = Math.max(0, orb.respawnTimer - deltaTime);
-          if (orb.respawnTimer === 0) {
+          if (
+            orb.respawnTimer === 0
+            && (!player || !overlapsPlayer(orb, orbitScale, player))
+          ) {
             orb.active = true;
           }
           continue;
@@ -153,13 +169,7 @@
           continue;
         }
 
-        const position = getOrbPosition(orb, orbitScale);
-        const combinedRadius = config.orbRadius + player.radius;
-        const differenceX = position.x - player.x;
-        const differenceY = position.y - player.y;
-
-        if (differenceX * differenceX + differenceY * differenceY
-          <= combinedRadius * combinedRadius) {
+        if (overlapsPlayer(orb, orbitScale, player)) {
           orb.active = false;
           orb.respawnTimer = config.respawnDelaySeconds;
           orb.angle = normalizeAngle(orb.angle + Math.PI);
