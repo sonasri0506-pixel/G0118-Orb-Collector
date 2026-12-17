@@ -10,31 +10,66 @@
 
     if (
       !config
-      || !Number.isInteger(config.count)
-      || config.count < 1
-      || !Number.isFinite(config.orbitRadius)
+      || !Array.isArray(config.orbs)
+      || config.orbs.length < 1
       || !Number.isFinite(config.orbRadius)
       || !Number.isFinite(config.edgePadding)
-      || !Number.isFinite(config.angularSpeed)
-      || !Number.isFinite(config.scoreValue)
       || !Number.isFinite(config.respawnDelaySeconds)
-      || config.orbitRadius <= 0
       || config.orbRadius <= 0
       || config.edgePadding < 0
-      || config.angularSpeed <= 0
-      || config.scoreValue < 0
       || config.respawnDelaySeconds < 0
     ) {
       throw new TypeError("Orbiting orb configuration is invalid.");
     }
 
-    const orbs = Array.from({ length: config.count }, (_, index) => ({
-      angle: FULL_TURN * index / config.count,
-      active: true,
-      respawnTimer: 0
-    }));
+    const colors = new Set();
+    const orbitRadii = new Set();
+    const orbs = config.orbs.map((definition, index) => {
+      if (
+        !definition
+        || !Number.isFinite(definition.initialAngle)
+        || !Number.isFinite(definition.orbitRadius)
+        || !Number.isFinite(definition.angularSpeed)
+        || !Number.isFinite(definition.scoreValue)
+        || definition.orbitRadius <= 0
+        || definition.angularSpeed === 0
+        || definition.scoreValue < 0
+        || typeof definition.color !== "string"
+        || !/^#[0-9a-f]{6}$/i.test(definition.color)
+      ) {
+        throw new TypeError(`Orb definition ${index} is invalid.`);
+      }
 
-    function getOrbitRadius() {
+      if (colors.has(definition.color.toLowerCase())) {
+        throw new Error("Each orbiting orb must have a unique color.");
+      }
+      if (orbitRadii.has(definition.orbitRadius)) {
+        throw new Error("Each orbiting orb must have a unique orbit radius.");
+      }
+
+      colors.add(definition.color.toLowerCase());
+      orbitRadii.add(definition.orbitRadius);
+
+      return {
+        id: index,
+        initialAngle: normalizeAngle(definition.initialAngle),
+        angle: normalizeAngle(definition.initialAngle),
+        orbitRadius: definition.orbitRadius,
+        angularSpeed: definition.angularSpeed,
+        color: definition.color,
+        scoreValue: definition.scoreValue,
+        active: true,
+        respawnTimer: 0,
+        collectionCount: 0
+      };
+    });
+    let totalCollected = 0;
+
+    function normalizeAngle(angle) {
+      return ((angle % FULL_TURN) + FULL_TURN) % FULL_TURN;
+    }
+
+    function getOrbitScale() {
       const horizontalLimit = canvas.clientWidth / 2
         - config.orbRadius
         - config.edgePadding;
@@ -42,11 +77,17 @@
         - config.orbRadius
         - config.edgePadding;
       const availableRadius = Math.max(0, Math.min(horizontalLimit, verticalLimit));
+      const largestOrbit = Math.max(...orbs.map((orb) => orb.orbitRadius));
 
-      return Math.min(config.orbitRadius, availableRadius);
+      return Math.min(1, availableRadius / largestOrbit);
     }
 
-    function getOrbPosition(orb, orbitRadius) {
+    function getOrbitRadius(orb, orbitScale) {
+      return orb.orbitRadius * orbitScale;
+    }
+
+    function getOrbPosition(orb, orbitScale) {
+      const orbitRadius = getOrbitRadius(orb, orbitScale);
       return {
         x: canvas.clientWidth / 2 + Math.cos(orb.angle) * orbitRadius,
         y: canvas.clientHeight / 2 + Math.sin(orb.angle) * orbitRadius
@@ -54,22 +95,27 @@
     }
 
     function getState() {
-      const orbitRadius = getOrbitRadius();
+      const orbitScale = getOrbitScale();
       const orbStates = orbs.map((orb) => {
-        const position = getOrbPosition(orb, orbitRadius);
+        const position = getOrbPosition(orb, orbitScale);
         return Object.freeze({
+          id: orb.id,
           ...position,
           angle: orb.angle,
+          orbitRadius: getOrbitRadius(orb, orbitScale),
+          angularSpeed: orb.angularSpeed,
+          color: orb.color,
+          scoreValue: orb.scoreValue,
           active: orb.active,
           respawnTimer: orb.respawnTimer,
-          radius: config.orbRadius
+          radius: config.orbRadius,
+          collectionCount: orb.collectionCount
         });
       });
 
       return Object.freeze({
-        orbitRadius,
-        angularSpeed: config.angularSpeed,
-        scoreValue: config.scoreValue,
+        totalCollected,
+        activeCount: orbs.filter((orb) => orb.active).length,
         orbs: Object.freeze(orbStates)
       });
     }
@@ -90,10 +136,10 @@
       }
 
       let pointsAwarded = 0;
-      const orbitRadius = getOrbitRadius();
+      const orbitScale = getOrbitScale();
 
       for (const orb of orbs) {
-        orb.angle = (orb.angle + config.angularSpeed * deltaTime) % FULL_TURN;
+        orb.angle = normalizeAngle(orb.angle + orb.angularSpeed * deltaTime);
 
         if (!orb.active) {
           orb.respawnTimer = Math.max(0, orb.respawnTimer - deltaTime);
@@ -107,7 +153,7 @@
           continue;
         }
 
-        const position = getOrbPosition(orb, orbitRadius);
+        const position = getOrbPosition(orb, orbitScale);
         const combinedRadius = config.orbRadius + player.radius;
         const differenceX = position.x - player.x;
         const differenceY = position.y - player.y;
@@ -116,8 +162,10 @@
           <= combinedRadius * combinedRadius) {
           orb.active = false;
           orb.respawnTimer = config.respawnDelaySeconds;
-          orb.angle = (orb.angle + Math.PI) % FULL_TURN;
-          pointsAwarded += config.scoreValue;
+          orb.angle = normalizeAngle(orb.angle + Math.PI);
+          orb.collectionCount += 1;
+          totalCollected += 1;
+          pointsAwarded += orb.scoreValue;
         }
       }
 
@@ -129,15 +177,18 @@
         throw new TypeError("Orb rendering requires a canvas 2D context.");
       }
 
-      const orbitRadius = getOrbitRadius();
+      const orbitScale = getOrbitScale();
 
       for (const orb of orbs) {
         if (!orb.active) {
           continue;
         }
 
-        const position = getOrbPosition(orb, orbitRadius);
+        const position = getOrbPosition(orb, orbitScale);
         const glowRadius = config.orbRadius * 2.5;
+        const red = parseInt(orb.color.slice(1, 3), 16);
+        const green = parseInt(orb.color.slice(3, 5), 16);
+        const blue = parseInt(orb.color.slice(5, 7), 16);
         const glow = context.createRadialGradient(
           position.x,
           position.y,
@@ -146,8 +197,8 @@
           position.y,
           glowRadius
         );
-        glow.addColorStop(0, "rgba(98, 239, 255, 0.48)");
-        glow.addColorStop(1, "rgba(98, 239, 255, 0)");
+        glow.addColorStop(0, `rgba(${red}, ${green}, ${blue}, 0.48)`);
+        glow.addColorStop(1, `rgba(${red}, ${green}, ${blue}, 0)`);
 
         context.save();
         context.fillStyle = glow;
@@ -155,9 +206,9 @@
         context.arc(position.x, position.y, glowRadius, 0, FULL_TURN);
         context.fill();
 
-        context.shadowColor = "rgba(98, 239, 255, 0.95)";
+        context.shadowColor = orb.color;
         context.shadowBlur = 14;
-        context.fillStyle = "#62efff";
+        context.fillStyle = orb.color;
         context.beginPath();
         context.arc(position.x, position.y, config.orbRadius, 0, FULL_TURN);
         context.fill();
@@ -178,11 +229,13 @@
     }
 
     function reset() {
-      orbs.forEach((orb, index) => {
-        orb.angle = FULL_TURN * index / config.count;
+      orbs.forEach((orb) => {
+        orb.angle = orb.initialAngle;
         orb.active = true;
         orb.respawnTimer = 0;
+        orb.collectionCount = 0;
       });
+      totalCollected = 0;
 
       return getState();
     }

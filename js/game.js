@@ -23,13 +23,32 @@
       rotationSpeed: 0.8
     }),
     orbs: Object.freeze({
-      count: 3,
-      orbitRadius: 86,
       orbRadius: 8,
       edgePadding: 12,
-      angularSpeed: 1,
-      scoreValue: 10,
-      respawnDelaySeconds: 0.8
+      respawnDelaySeconds: 0.8,
+      orbs: Object.freeze([
+        Object.freeze({
+          initialAngle: 0,
+          orbitRadius: 62,
+          angularSpeed: 0.85,
+          color: "#62efff",
+          scoreValue: 10
+        }),
+        Object.freeze({
+          initialAngle: Math.PI * 2 / 3,
+          orbitRadius: 82,
+          angularSpeed: -0.7,
+          color: "#ff66df",
+          scoreValue: 20
+        }),
+        Object.freeze({
+          initialAngle: Math.PI * 4 / 3,
+          orbitRadius: 102,
+          angularSpeed: 0.55,
+          color: "#ffd166",
+          scoreValue: 15
+        })
+      ])
     })
   });
 
