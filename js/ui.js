@@ -37,6 +37,58 @@
     const timerOutput = getOutput("timer");
     const levelOutput = getOutput("level");
     const finalScoreOutput = getOutput("final-score");
+    const targetGroupHud = document.getElementById("target-group-hud");
+    const targetGroupList = document.getElementById("target-group-list");
+
+    if (
+      !(targetGroupHud instanceof HTMLElement)
+      || !(targetGroupList instanceof HTMLElement)
+    ) {
+      throw new Error("Target group HUD elements were not found.");
+    }
+
+    function renderTargetGroups(groups, level) {
+      targetGroupHud.hidden = level !== 2 || groups.length === 0;
+      targetGroupList.replaceChildren();
+
+      if (targetGroupHud.hidden) {
+        return;
+      }
+
+      for (const group of groups) {
+        if (
+          !group
+          || typeof group.id !== "string"
+          || typeof group.label !== "string"
+          || !Number.isInteger(group.targetCount)
+          || group.targetCount < 1
+          || !Number.isInteger(group.collected)
+          || group.collected < 0
+        ) {
+          throw new TypeError("Target group HUD requires valid collection progress.");
+        }
+
+        const row = document.createElement("div");
+        row.className = "target-group-progress";
+
+        const label = document.createElement("span");
+        label.textContent = group.label;
+
+        const progress = document.createElement("progress");
+        progress.max = group.targetCount;
+        progress.value = Math.min(group.collected, group.targetCount);
+        progress.setAttribute("aria-label", `${group.label} collection progress`);
+
+        const count = document.createElement("output");
+        count.value = `${Math.min(group.collected, group.targetCount)}/${group.targetCount}`;
+        count.textContent = group.complete
+          ? `${group.targetCount}/${group.targetCount} complete`
+          : `${Math.min(group.collected, group.targetCount)}/${group.targetCount}`;
+
+        row.append(label, count, progress);
+        targetGroupList.appendChild(row);
+      }
+    }
 
     return function updateHud(state) {
       if (
@@ -53,6 +105,7 @@
       setOutput(finalScoreOutput, score);
       setOutput(timerOutput, formatTimer(state.timer));
       setOutput(levelOutput, String(state.currentLevel));
+      renderTargetGroups(state.targetGroups || [], state.currentLevel);
     };
   }
 

@@ -53,7 +53,8 @@
     status: GAME_STATES.MENU,
     currentLevel: GAME_CONFIG.initialLevel,
     score: GAME_CONFIG.initialScore,
-    timer: GAME_CONFIG.timeLimitSeconds
+    timer: GAME_CONFIG.timeLimitSeconds,
+    targetGroups: Object.freeze([])
   };
   const stateListeners = new Set();
   let player = null;
@@ -123,9 +124,10 @@
       centralHazard.reset();
     }
     if (orbitingOrbs) {
-      orbitingOrbs.resize(levelLayout.center);
-      orbitingOrbs.setOrbDefinitions(levelLayout.orbs);
+      orbitingOrbs.resize(levelLayout);
+      orbitingOrbs.setLevelLayout(levelLayout);
       orbitingOrbs.reset();
+      gameState.targetGroups = orbitingOrbs.getState().groups;
     }
     notifyStateChange();
     return getState();
@@ -152,8 +154,9 @@
           centralHazard.resize(levelLayout.hazard);
         }
         if (orbitingOrbs) {
-          orbitingOrbs.resize(levelLayout.center);
-          orbitingOrbs.setOrbDefinitions(levelLayout.orbs);
+          orbitingOrbs.resize(levelLayout);
+          orbitingOrbs.setLevelLayout(levelLayout);
+          gameState.targetGroups = orbitingOrbs.getState().groups;
         }
       }
       notifyStateChange();
@@ -168,6 +171,9 @@
     }
 
     gameState.score += points;
+    if (orbitingOrbs) {
+      gameState.targetGroups = orbitingOrbs.getState().groups;
+    }
     notifyStateChange();
     return getState();
   }
@@ -414,7 +420,7 @@
       centralHazard.resize(levelLayout ? levelLayout.hazard : undefined);
     }
     if (orbitingOrbs) {
-      orbitingOrbs.resize(levelLayout ? levelLayout.center : undefined);
+      orbitingOrbs.resize(levelLayout);
     }
   }
 
@@ -519,7 +525,9 @@
   orbitingOrbs = window.orbCollectorOrbs.createOrbitingOrbs(
     canvas,
     Object.assign({}, GAME_CONFIG.orbs, { orbs: levelLayout.orbs }),
-    levelLayout.center
+    levelLayout
   );
+  gameState.targetGroups = orbitingOrbs.getState().groups;
+  notifyStateChange();
   window.requestAnimationFrame(animationFrame);
 })();

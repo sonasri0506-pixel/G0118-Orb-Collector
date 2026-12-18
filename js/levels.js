@@ -25,34 +25,50 @@
     })
   ]);
 
-  const LEVEL_TWO_ORBS = Object.freeze([
+  const LEVEL_TWO_ORB_GROUPS = Object.freeze([
     Object.freeze({
-      initialAngle: Math.PI / 5,
-      orbitRadius: 56,
-      angularSpeed: 1.25,
-      color: "#62efff",
-      scoreValue: 10
+      id: "alpha",
+      label: "Target Alpha",
+      targetCount: 2,
+      center: Object.freeze({ x: 0.28, y: 0.5 }),
+      orbs: Object.freeze([
+        Object.freeze({
+          initialAngle: Math.PI / 5,
+          orbitRadius: 56,
+          angularSpeed: 1.25,
+          color: "#62efff",
+          scoreValue: 10
+        }),
+        Object.freeze({
+          initialAngle: Math.PI * 4 / 5,
+          orbitRadius: 78,
+          angularSpeed: -1.5,
+          color: "#ff66df",
+          scoreValue: 20
+        })
+      ])
     }),
     Object.freeze({
-      initialAngle: Math.PI * 4 / 5,
-      orbitRadius: 78,
-      angularSpeed: -1.5,
-      color: "#ff66df",
-      scoreValue: 20
-    }),
-    Object.freeze({
-      initialAngle: Math.PI * 7 / 5,
-      orbitRadius: 100,
-      angularSpeed: 1.8,
-      color: "#ffd166",
-      scoreValue: 15
-    }),
-    Object.freeze({
-      initialAngle: Math.PI * 9 / 5,
-      orbitRadius: 122,
-      angularSpeed: -1.35,
-      color: "#8cff98",
-      scoreValue: 25
+      id: "beta",
+      label: "Target Beta",
+      targetCount: 2,
+      center: Object.freeze({ x: 0.72, y: 0.5 }),
+      orbs: Object.freeze([
+        Object.freeze({
+          initialAngle: Math.PI * 7 / 5,
+          orbitRadius: 100,
+          angularSpeed: 1.8,
+          color: "#ffd166",
+          scoreValue: 15
+        }),
+        Object.freeze({
+          initialAngle: Math.PI * 9 / 5,
+          orbitRadius: 122,
+          angularSpeed: -1.35,
+          color: "#8cff98",
+          scoreValue: 25
+        })
+      ])
     })
   ]);
 
@@ -61,7 +77,15 @@
       spawn: Object.freeze({ x: 0.12, y: 0.82 }),
       hazard: Object.freeze({ x: 0.5, y: 0.5 }),
       center: Object.freeze({ x: 0.5, y: 0.5 }),
-      orbs: ORB_LAYOUT,
+      orbGroups: Object.freeze([
+        Object.freeze({
+          id: "ring",
+          label: "Orb Ring",
+          targetCount: null,
+          center: Object.freeze({ x: 0.5, y: 0.5 }),
+          orbs: ORB_LAYOUT
+        })
+      ]),
       obstacles: Object.freeze([
         Object.freeze({ x: 0.14, y: 0.25, width: 0.18, height: 0.08 }),
         Object.freeze({ x: 0.68, y: 0.64, width: 0.18, height: 0.09 })
@@ -71,7 +95,7 @@
       spawn: Object.freeze({ x: 0.86, y: 0.82 }),
       hazard: Object.freeze({ x: 0.5, y: 0.5 }),
       center: Object.freeze({ x: 0.5, y: 0.5 }),
-      orbs: LEVEL_TWO_ORBS,
+      orbGroups: LEVEL_TWO_ORB_GROUPS,
       obstacles: Object.freeze([
         Object.freeze({ x: 0.2, y: 0.2, width: 0.19, height: 0.08 }),
         Object.freeze({ x: 0.62, y: 0.2, width: 0.17, height: 0.08 }),
@@ -100,6 +124,19 @@
         height: obstacle.height * height
       })
     ));
+    const orbGroups = definition.orbGroups.map((group) => Object.freeze({
+      id: group.id,
+      label: group.label,
+      targetCount: group.targetCount,
+      center: Object.freeze({
+        x: group.center.x * width,
+        y: group.center.y * height
+      }),
+      orbs: group.orbs
+    }));
+    const orbs = orbGroups.flatMap((group) => group.orbs.map((orb) => (
+      Object.freeze({ ...orb, groupId: group.id })
+    )));
 
     return Object.freeze({
       level,
@@ -123,7 +160,8 @@
         x: definition.center.x * width,
         y: definition.center.y * height
       }),
-      orbs: definition.orbs,
+      orbGroups: Object.freeze(orbGroups),
+      orbs: Object.freeze(orbs),
       obstacles: Object.freeze(obstacles)
     });
   }

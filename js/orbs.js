@@ -3,7 +3,7 @@
 
   const FULL_TURN = Math.PI * 2;
 
-  function createOrbitingOrbs(canvas, config, center) {
+  function createOrbitingOrbs(canvas, config, layout) {
     if (!(canvas instanceof HTMLCanvasElement)) {
       throw new TypeError("Orbiting orbs require an HTML canvas element.");
     }
@@ -27,9 +27,30 @@
       throw new TypeError("Orbiting orb configuration is invalid.");
     }
 
-    let orbitCenter = center || null;
-    let orbs = createOrbStates(config.orbs);
+    const defaultCenter = layout && layout.center
+      ? layout.center
+      : layout && Number.isFinite(layout.x) && Number.isFinite(layout.y)
+        ? layout
+        : { x: canvas.clientWidth / 2, y: canvas.clientHeight / 2 };
+    const initialLayout = layout && Array.isArray(layout.orbGroups)
+      ? layout
+      : {
+        center: defaultCenter,
+        orbGroups: [{
+          id: "default",
+          label: "Orbs",
+          targetCount: null,
+          center: defaultCenter,
+          orbs: config.orbs
+        }],
+        orbs: config.orbs.map((orb) => ({ ...orb, groupId: "default" }))
+      };
+    let orbitCenter = initialLayout.center;
+    let centersByGroup = new Map();
+    let targetGroups = [];
+    let orbs = [];
     let totalCollected = 0;
+    setLevelLayout(initialLayout);
 
     function normalizeAngle(angle) {
       return ((angle % FULL_TURN) + FULL_TURN) % FULL_TURN;
@@ -53,6 +74,8 @@
           || definition.orbitRadius <= 0
           || definition.angularSpeed === 0
           || definition.scoreValue < 0
+          || typeof definition.groupId !== "string"
+          || !definition.groupId
           || typeof definition.color !== "string"
           || !/^#[0-9a-f]{6}$/i.test(definition.color)
         ) {
@@ -71,6 +94,7 @@
 
         return {
           id: index,
+          groupId: definition.groupId,
           initialAngle: normalizeAngle(definition.initialAngle),
           angle: normalizeAngle(definition.initialAngle),
           orbitRadius: definition.orbitRadius,
@@ -103,11 +127,17 @@
 
     function getOrbPosition(orb, orbitScale) {
       const orbitRadius = getOrbitRadius(orb, orbitScale);
+      const orbCenter = centersByGroup.get(orb.groupId) || orbitCenterFallback();
       return {
-        x: (orbitCenter ? orbitCenter.x : canvas.clientWidth / 2)
-          + Math.cos(orb.angle) * orbitRadius,
-        y: (orbitCenter ? orbitCenter.y : canvas.clientHeight / 2)
-          + Math.sin(orb.angle) * orbitRadius
+        x: orbCenter.x + Math.cos(orb.angle) * orbitRadius,
+        y: orbCenter.y + Math.sin(orb.angle) * orbitRadius
+      };
+    }
+
+    function orbitCenterFallback() {
+      return orbitCenter || {
+        x: canvas.clientWidth / 2,
+        y: canvas.clientHeight / 2
       };
     }
 
@@ -125,6 +155,7 @@
         const position = getOrbPosition(orb, orbitScale);
         return Object.freeze({
           id: orb.id,
+          groupId: orb.groupId,
           ...position,
           angle: orb.angle,
           orbitRadius: getOrbitRadius(orb, orbitScale),
@@ -141,6 +172,15 @@
       return Object.freeze({
         totalCollected,
         activeCount: orbs.filter((orb) => orb.active).length,
+        groups: Object.freeze(targetGroups.map((group) => Object.freeze({
+          id: group.id,
+          label: group.label,
+          collected: group.collectedOrbIds.size,
+          targetCount: group.targetCount,
+          complete: group.targetCount !== null
+            && group.collectedOrbIds.size >= group.targetCount,
+          center: group.center
+        }))),
         orbs: Object.freeze(orbStates)
       });
     }
@@ -187,6 +227,11 @@
           orb.angle = normalizeAngle(orb.angle + Math.PI);
           orb.collectionCount += 1;
           totalCollected += 1;
+          const group = targetGroups.find((candidate) => candidate.id === orb.groupId);
+          if (!group) {
+            throw new Error(`Orb "${orb.id}" refers to unknown target group "${orb.groupId}".`);
+          }
+          group.collectedOrbIds.add(orb.id);
           pointsAwarded += orb.scoreValue;
         }
       }
@@ -257,20 +302,86 @@
         orb.respawnTimer = 0;
         orb.collectionCount = 0;
       });
+      targetGroups.forEach((group) => group.collectedOrbIds.clear());
       totalCollected = 0;
 
       return getState();
     }
 
-    function setOrbDefinitions(definitions) {
-      orbs = createOrbStates(definitions);
+    function setLevelLayout(nextLayout) {
+      if (
+        !nextLayout
+        || !nextLayout.center
+        || !Number.isFinite(nextLayout.center.x)
+        || !Number.isFinite(nextLayout.center.y)
+        || !Array.isArray(nextLayout.orbGroups)
+        || !Array.isArray(nextLayout.orbs)
+      ) {
+        throw new TypeError("Orb manager requires a valid level layout.");
+      }
+
+      const groupIds = new Set();
+      targetGroups = nextLayout.orbGroups.map((group) => {
+        if (
+          !group
+          || typeof group.id !== "string"
+          || !group.id
+          || typeof group.label !== "string"
+          || !Number.isFinite(group.center.x)
+          || !Number.isFinite(group.center.y)
+          || (group.targetCount !== null
+            && (!Number.isInteger(group.targetCount) || group.targetCount < 1))
+        ) {
+          throw new TypeError("Orb target group definition is invalid.");
+        }
+        if (groupIds.has(group.id)) {
+          throw new Error(`Duplicate orb target group id: ${group.id}`);
+        }
+        if (
+          group.targetCount !== null
+          && group.targetCount > group.orbs.length
+        ) {
+          throw new RangeError(`Target group "${group.id}" requires more orbs than it contains.`);
+        }
+
+        groupIds.add(group.id);
+        return {
+          id: group.id,
+          label: group.label,
+          targetCount: group.targetCount,
+          center: group.center,
+          collectedOrbIds: new Set()
+        };
+      });
+
+      centersByGroup = new Map(targetGroups.map((group) => [group.id, group.center]));
+      orbitCenter = nextLayout.center;
+      orbs = createOrbStates(nextLayout.orbs);
+      if (orbs.some((orb) => !groupIds.has(orb.groupId))) {
+        throw new Error("An orb references a target group missing from the level layout.");
+      }
       totalCollected = 0;
       return getState();
     }
 
-    function resize(nextCenter) {
-      if (nextCenter) {
-        orbitCenter = nextCenter;
+    function resize(nextLayout) {
+      if (nextLayout && nextLayout.orbGroups && nextLayout.center) {
+        orbitCenter = nextLayout.center;
+        const groupCenters = new Map(
+          nextLayout.orbGroups.map((group) => [group.id, group.center])
+        );
+        targetGroups.forEach((group) => {
+          if (groupCenters.has(group.id)) {
+            group.center = groupCenters.get(group.id);
+          }
+        });
+        centersByGroup = new Map(targetGroups.map((group) => [group.id, group.center]));
+      } else if (nextLayout && Number.isFinite(nextLayout.x) && Number.isFinite(nextLayout.y)) {
+        orbitCenter = nextLayout;
+        if (targetGroups.length === 1) {
+          targetGroups[0].center = nextLayout;
+          centersByGroup.set(targetGroups[0].id, nextLayout);
+        }
       }
 
       return getState();
@@ -280,7 +391,7 @@
       update,
       render,
       reset,
-      setOrbDefinitions,
+      setLevelLayout,
       resize,
       getState
     });
