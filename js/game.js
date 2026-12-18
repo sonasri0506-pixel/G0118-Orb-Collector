@@ -124,6 +124,7 @@
     }
     if (orbitingOrbs) {
       orbitingOrbs.resize(levelLayout.center);
+      orbitingOrbs.setOrbDefinitions(levelLayout.orbs);
       orbitingOrbs.reset();
     }
     notifyStateChange();
@@ -152,6 +153,7 @@
         }
         if (orbitingOrbs) {
           orbitingOrbs.resize(levelLayout.center);
+          orbitingOrbs.setOrbDefinitions(levelLayout.orbs);
         }
       }
       notifyStateChange();

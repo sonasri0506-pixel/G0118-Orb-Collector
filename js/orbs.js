@@ -27,52 +27,61 @@
       throw new TypeError("Orbiting orb configuration is invalid.");
     }
 
-    const colors = new Set();
-    const orbitRadii = new Set();
     let orbitCenter = center || null;
-    const orbs = config.orbs.map((definition, index) => {
-      if (
-        !definition
-        || !Number.isFinite(definition.initialAngle)
-        || !Number.isFinite(definition.orbitRadius)
-        || !Number.isFinite(definition.angularSpeed)
-        || !Number.isFinite(definition.scoreValue)
-        || definition.orbitRadius <= 0
-        || definition.angularSpeed === 0
-        || definition.scoreValue < 0
-        || typeof definition.color !== "string"
-        || !/^#[0-9a-f]{6}$/i.test(definition.color)
-      ) {
-        throw new TypeError(`Orb definition ${index} is invalid.`);
-      }
-
-      if (colors.has(definition.color.toLowerCase())) {
-        throw new Error("Each orbiting orb must have a unique color.");
-      }
-      if (orbitRadii.has(definition.orbitRadius)) {
-        throw new Error("Each orbiting orb must have a unique orbit radius.");
-      }
-
-      colors.add(definition.color.toLowerCase());
-      orbitRadii.add(definition.orbitRadius);
-
-      return {
-        id: index,
-        initialAngle: normalizeAngle(definition.initialAngle),
-        angle: normalizeAngle(definition.initialAngle),
-        orbitRadius: definition.orbitRadius,
-        angularSpeed: definition.angularSpeed,
-        color: definition.color,
-        scoreValue: definition.scoreValue,
-        active: true,
-        respawnTimer: 0,
-        collectionCount: 0
-      };
-    });
+    let orbs = createOrbStates(config.orbs);
     let totalCollected = 0;
 
     function normalizeAngle(angle) {
       return ((angle % FULL_TURN) + FULL_TURN) % FULL_TURN;
+    }
+
+    function createOrbStates(definitions) {
+      if (!Array.isArray(definitions) || definitions.length < 1) {
+        throw new TypeError("An orb layout must contain at least one orb.");
+      }
+
+      const colors = new Set();
+      const orbitRadii = new Set();
+
+      return definitions.map((definition, index) => {
+        if (
+          !definition
+          || !Number.isFinite(definition.initialAngle)
+          || !Number.isFinite(definition.orbitRadius)
+          || !Number.isFinite(definition.angularSpeed)
+          || !Number.isFinite(definition.scoreValue)
+          || definition.orbitRadius <= 0
+          || definition.angularSpeed === 0
+          || definition.scoreValue < 0
+          || typeof definition.color !== "string"
+          || !/^#[0-9a-f]{6}$/i.test(definition.color)
+        ) {
+          throw new TypeError(`Orb definition ${index} is invalid.`);
+        }
+
+        if (colors.has(definition.color.toLowerCase())) {
+          throw new Error("Each orbiting orb must have a unique color.");
+        }
+        if (orbitRadii.has(definition.orbitRadius)) {
+          throw new Error("Each orbiting orb must have a unique orbit radius.");
+        }
+
+        colors.add(definition.color.toLowerCase());
+        orbitRadii.add(definition.orbitRadius);
+
+        return {
+          id: index,
+          initialAngle: normalizeAngle(definition.initialAngle),
+          angle: normalizeAngle(definition.initialAngle),
+          orbitRadius: definition.orbitRadius,
+          angularSpeed: definition.angularSpeed,
+          color: definition.color,
+          scoreValue: definition.scoreValue,
+          active: true,
+          respawnTimer: 0,
+          collectionCount: 0
+        };
+      });
     }
 
     function getOrbitScale() {
@@ -253,6 +262,12 @@
       return getState();
     }
 
+    function setOrbDefinitions(definitions) {
+      orbs = createOrbStates(definitions);
+      totalCollected = 0;
+      return getState();
+    }
+
     function resize(nextCenter) {
       if (nextCenter) {
         orbitCenter = nextCenter;
@@ -265,6 +280,7 @@
       update,
       render,
       reset,
+      setOrbDefinitions,
       resize,
       getState
     });

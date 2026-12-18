@@ -25,6 +25,37 @@
     })
   ]);
 
+  const LEVEL_TWO_ORBS = Object.freeze([
+    Object.freeze({
+      initialAngle: Math.PI / 5,
+      orbitRadius: 56,
+      angularSpeed: 1.25,
+      color: "#62efff",
+      scoreValue: 10
+    }),
+    Object.freeze({
+      initialAngle: Math.PI * 4 / 5,
+      orbitRadius: 78,
+      angularSpeed: -1.5,
+      color: "#ff66df",
+      scoreValue: 20
+    }),
+    Object.freeze({
+      initialAngle: Math.PI * 7 / 5,
+      orbitRadius: 100,
+      angularSpeed: 1.8,
+      color: "#ffd166",
+      scoreValue: 15
+    }),
+    Object.freeze({
+      initialAngle: Math.PI * 9 / 5,
+      orbitRadius: 122,
+      angularSpeed: -1.35,
+      color: "#8cff98",
+      scoreValue: 25
+    })
+  ]);
+
   const LEVELS = Object.freeze({
     1: Object.freeze({
       spawn: Object.freeze({ x: 0.12, y: 0.82 }),
@@ -37,11 +68,16 @@
       ])
     }),
     2: Object.freeze({
-      spawn: Object.freeze({ x: 0.12, y: 0.82 }),
+      spawn: Object.freeze({ x: 0.86, y: 0.82 }),
       hazard: Object.freeze({ x: 0.5, y: 0.5 }),
       center: Object.freeze({ x: 0.5, y: 0.5 }),
-      orbs: ORB_LAYOUT,
-      obstacles: Object.freeze([])
+      orbs: LEVEL_TWO_ORBS,
+      obstacles: Object.freeze([
+        Object.freeze({ x: 0.2, y: 0.2, width: 0.19, height: 0.08 }),
+        Object.freeze({ x: 0.62, y: 0.2, width: 0.17, height: 0.08 }),
+        Object.freeze({ x: 0.38, y: 0.76, width: 0.2, height: 0.07 }),
+        Object.freeze({ x: 0.72, y: 0.52, width: 0.14, height: 0.1 })
+      ])
     })
   });
 
