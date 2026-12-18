@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  function createCentralHazard(canvas, config) {
+  function createCentralHazard(canvas, config, position) {
     if (!(canvas instanceof HTMLCanvasElement)) {
       throw new TypeError("Central hazard requires an HTML canvas element.");
     }
@@ -29,13 +29,14 @@
     }
 
     let elapsedTime = 0;
+    let hazardPosition = position || null;
 
     function getState() {
       const pulse = 1 + config.pulseAmplitude * Math.sin(elapsedTime * config.pulseSpeed);
 
       return Object.freeze({
-        x: canvas.clientWidth / 2,
-        y: canvas.clientHeight / 2,
+        x: hazardPosition ? hazardPosition.x : canvas.clientWidth / 2,
+        y: hazardPosition ? hazardPosition.y : canvas.clientHeight / 2,
         collisionRadius: config.collisionRadius,
         visualRadius: config.visualRadius * pulse,
         rotation: elapsedTime * config.rotationSpeed
@@ -140,7 +141,11 @@
       return getState();
     }
 
-    function resize() {
+    function resize(nextPosition) {
+      if (nextPosition) {
+        hazardPosition = nextPosition;
+      }
+
       return getState();
     }
 

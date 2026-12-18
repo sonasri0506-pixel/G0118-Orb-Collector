@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  function createPlayer(canvas, config) {
+  function createPlayer(canvas, config, arenaLayout) {
     if (!(canvas instanceof HTMLCanvasElement)) {
       throw new TypeError("Player requires an HTML canvas element.");
     }
@@ -27,34 +27,44 @@
       throw new TypeError("Player configuration values must be positive finite numbers.");
     }
 
-    let x = canvas.clientWidth / 2;
-    let y = canvas.clientHeight / 2 + config.spawnOffsetY;
+    let activeLayout = arenaLayout || null;
+    let x = activeLayout
+      ? activeLayout.spawn.x
+      : canvas.clientWidth / 2;
+    let y = activeLayout
+      ? activeLayout.spawn.y
+      : canvas.clientHeight / 2 + config.spawnOffsetY;
     let velocityX = 0;
     let velocityY = 0;
 
     function constrainToArena() {
-      const width = canvas.clientWidth;
-      const height = canvas.clientHeight;
+      const bounds = activeLayout
+        ? activeLayout.bounds
+        : { x: 0, y: 0, width: canvas.clientWidth, height: canvas.clientHeight };
+      const minX = bounds.x + config.radius;
+      const maxX = bounds.x + bounds.width - config.radius;
+      const minY = bounds.y + config.radius;
+      const maxY = bounds.y + bounds.height - config.radius;
 
-      if (width <= config.radius * 2) {
-        x = width / 2;
+      if (maxX <= minX) {
+        x = bounds.x + bounds.width / 2;
         velocityX = 0;
-      } else if (x < config.radius) {
-        x = config.radius;
+      } else if (x < minX) {
+        x = minX;
         velocityX = Math.max(0, velocityX);
-      } else if (x > width - config.radius) {
-        x = width - config.radius;
+      } else if (x > maxX) {
+        x = maxX;
         velocityX = Math.min(0, velocityX);
       }
 
-      if (height <= config.radius * 2) {
-        y = height / 2;
+      if (maxY <= minY) {
+        y = bounds.y + bounds.height / 2;
         velocityY = 0;
-      } else if (y < config.radius) {
-        y = config.radius;
+      } else if (y < minY) {
+        y = minY;
         velocityY = Math.max(0, velocityY);
-      } else if (y > height - config.radius) {
-        y = height - config.radius;
+      } else if (y > maxY) {
+        y = maxY;
         velocityY = Math.min(0, velocityY);
       }
     }
@@ -167,15 +177,23 @@
     }
 
     function reset() {
-      x = canvas.clientWidth / 2;
-      y = canvas.clientHeight / 2 + config.spawnOffsetY;
+      x = activeLayout
+        ? activeLayout.spawn.x
+        : canvas.clientWidth / 2;
+      y = activeLayout
+        ? activeLayout.spawn.y
+        : canvas.clientHeight / 2 + config.spawnOffsetY;
       velocityX = 0;
       velocityY = 0;
       constrainToArena();
       return getState();
     }
 
-    function resize() {
+    function resize(layout) {
+      if (layout) {
+        activeLayout = layout;
+      }
+
       constrainToArena();
       return getState();
     }

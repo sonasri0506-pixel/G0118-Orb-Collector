@@ -25,30 +25,7 @@
     orbs: Object.freeze({
       orbRadius: 8,
       edgePadding: 12,
-      respawnDelaySeconds: 0.8,
-      orbs: Object.freeze([
-        Object.freeze({
-          initialAngle: 0,
-          orbitRadius: 62,
-          angularSpeed: 0.85,
-          color: "#62efff",
-          scoreValue: 10
-        }),
-        Object.freeze({
-          initialAngle: Math.PI * 2 / 3,
-          orbitRadius: 82,
-          angularSpeed: -0.7,
-          color: "#ff66df",
-          scoreValue: 20
-        }),
-        Object.freeze({
-          initialAngle: Math.PI * 4 / 3,
-          orbitRadius: 102,
-          angularSpeed: 0.55,
-          color: "#ffd166",
-          scoreValue: 15
-        })
-      ])
+      respawnDelaySeconds: 0.8
     })
   });
 
@@ -129,21 +106,24 @@
     gameState.score = GAME_CONFIG.initialScore;
     gameState.timer = GAME_CONFIG.timeLimitSeconds;
     keyboardInput.clear();
-    if (player) {
-      player.reset();
-    }
-    if (centralHazard) {
-      centralHazard.reset();
-    }
-    if (orbitingOrbs) {
-      orbitingOrbs.reset();
-    }
     if (levelLayout) {
       levelLayout = window.orbCollectorLevels.createLayout(
         gameState.currentLevel,
         canvas.clientWidth,
         canvas.clientHeight
       );
+    }
+    if (player) {
+      player.resize(levelLayout);
+      player.reset();
+    }
+    if (centralHazard) {
+      centralHazard.resize(levelLayout.hazard);
+      centralHazard.reset();
+    }
+    if (orbitingOrbs) {
+      orbitingOrbs.resize(levelLayout.center);
+      orbitingOrbs.reset();
     }
     notifyStateChange();
     return getState();
@@ -162,6 +142,16 @@
           canvas.clientWidth,
           canvas.clientHeight
         );
+        if (player) {
+          player.resize(levelLayout);
+          player.reset();
+        }
+        if (centralHazard) {
+          centralHazard.resize(levelLayout.hazard);
+        }
+        if (orbitingOrbs) {
+          orbitingOrbs.resize(levelLayout.center);
+        }
       }
       notifyStateChange();
     }
@@ -408,13 +398,13 @@
       );
     }
     if (player) {
-      player.resize();
+      player.resize(levelLayout);
     }
     if (centralHazard) {
-      centralHazard.resize();
+      centralHazard.resize(levelLayout ? levelLayout.hazard : undefined);
     }
     if (orbitingOrbs) {
-      orbitingOrbs.resize();
+      orbitingOrbs.resize(levelLayout ? levelLayout.center : undefined);
     }
   }
 
@@ -496,14 +486,20 @@
     canvas.clientWidth,
     canvas.clientHeight
   );
-  player = window.orbCollectorPlayer.createPlayer(canvas, GAME_CONFIG.player);
+  player = window.orbCollectorPlayer.createPlayer(
+    canvas,
+    GAME_CONFIG.player,
+    levelLayout
+  );
   centralHazard = window.orbCollectorHazards.createCentralHazard(
     canvas,
-    GAME_CONFIG.hazard
+    GAME_CONFIG.hazard,
+    levelLayout.hazard
   );
   orbitingOrbs = window.orbCollectorOrbs.createOrbitingOrbs(
     canvas,
-    GAME_CONFIG.orbs
+    Object.assign({}, GAME_CONFIG.orbs, { orbs: levelLayout.orbs }),
+    levelLayout.center
   );
   window.requestAnimationFrame(animationFrame);
 })();

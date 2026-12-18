@@ -3,7 +3,7 @@
 
   const FULL_TURN = Math.PI * 2;
 
-  function createOrbitingOrbs(canvas, config) {
+  function createOrbitingOrbs(canvas, config, center) {
     if (!(canvas instanceof HTMLCanvasElement)) {
       throw new TypeError("Orbiting orbs require an HTML canvas element.");
     }
@@ -29,6 +29,7 @@
 
     const colors = new Set();
     const orbitRadii = new Set();
+    let orbitCenter = center || null;
     const orbs = config.orbs.map((definition, index) => {
       if (
         !definition
@@ -94,8 +95,10 @@
     function getOrbPosition(orb, orbitScale) {
       const orbitRadius = getOrbitRadius(orb, orbitScale);
       return {
-        x: canvas.clientWidth / 2 + Math.cos(orb.angle) * orbitRadius,
-        y: canvas.clientHeight / 2 + Math.sin(orb.angle) * orbitRadius
+        x: (orbitCenter ? orbitCenter.x : canvas.clientWidth / 2)
+          + Math.cos(orb.angle) * orbitRadius,
+        y: (orbitCenter ? orbitCenter.y : canvas.clientHeight / 2)
+          + Math.sin(orb.angle) * orbitRadius
       };
     }
 
@@ -250,7 +253,11 @@
       return getState();
     }
 
-    function resize() {
+    function resize(nextCenter) {
+      if (nextCenter) {
+        orbitCenter = nextCenter;
+      }
+
       return getState();
     }
 
