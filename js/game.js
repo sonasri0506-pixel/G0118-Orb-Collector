@@ -60,6 +60,7 @@
   let centralHazard = null;
   let orbitingOrbs = null;
   let levelLayout = null;
+  let tutorialTracker = null;
 
   function getState() {
     return Object.freeze({ ...gameState });
@@ -314,6 +315,9 @@
     }),
     level: Object.freeze({
       getState: () => levelLayout
+    }),
+    tutorial: Object.freeze({
+      getState: () => tutorialTracker ? tutorialTracker.getState() : null
     })
   });
 
@@ -369,6 +373,7 @@
   if (
     !window.orbCollectorUI
     || typeof window.orbCollectorUI.createHudUpdater !== "function"
+    || typeof window.orbCollectorUI.createTutorialTracker !== "function"
   ) {
     throw new Error('UI module "js/ui.js" was not loaded.');
   }
@@ -376,6 +381,9 @@
   const updateHud = window.orbCollectorUI.createHudUpdater();
   subscribe(updateHud);
   updateHud(getState());
+  tutorialTracker = window.orbCollectorUI.createTutorialTracker();
+  subscribe(tutorialTracker.updateGameState);
+  tutorialTracker.updateGameState(getState());
 
   function resizeCanvas() {
     const width = canvas.clientWidth;
@@ -460,17 +468,27 @@
       }
 
       if (player) {
+        const previousPlayerState = player.getState();
         player.update(
           deltaTime,
           keyboardInput.getMovement(),
           levelLayout ? levelLayout.obstacles : []
         );
-        if (centralHazard.collidesWith(player.getState())) {
+        const currentPlayerState = player.getState();
+        if (
+          currentPlayerState.x !== previousPlayerState.x
+          || currentPlayerState.y !== previousPlayerState.y
+        ) {
+          tutorialTracker.recordMovement();
+        }
+
+        if (centralHazard.collidesWith(currentPlayerState)) {
           transitionTo(GAME_STATES.LOST);
         } else if (orbitingOrbs) {
-          const pointsAwarded = orbitingOrbs.update(deltaTime, player.getState());
+          const pointsAwarded = orbitingOrbs.update(deltaTime, currentPlayerState);
           if (pointsAwarded > 0) {
             addScore(pointsAwarded);
+            tutorialTracker.recordOrbCollection();
           }
         }
       }

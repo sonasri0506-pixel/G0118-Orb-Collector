@@ -56,5 +56,86 @@
     };
   }
 
-  window.orbCollectorUI = Object.freeze({ createHudUpdater });
+  function createTutorialTracker() {
+    const panel = document.getElementById("tutorial-panel");
+    const stepOutput = document.getElementById("tutorial-step");
+    const instructionOutput = document.getElementById("tutorial-instruction");
+
+    if (
+      !(panel instanceof HTMLElement)
+      || !(stepOutput instanceof HTMLElement)
+      || !(instructionOutput instanceof HTMLElement)
+    ) {
+      throw new Error("Tutorial panel elements were not found.");
+    }
+
+    const steps = Object.freeze([
+      "Move using WASD or the arrow keys.",
+      "Collect the glowing orbs as they orbit the arena."
+    ]);
+    let completedSteps = 0;
+    let isLevelOnePlaying = false;
+
+    function render() {
+      if (!isLevelOnePlaying) {
+        panel.hidden = true;
+        return;
+      }
+
+      panel.hidden = false;
+
+      if (completedSteps === steps.length) {
+        stepOutput.textContent = "Tutorial complete";
+        instructionOutput.textContent = "Keep collecting orbs!";
+        return;
+      }
+
+      stepOutput.textContent = `Step ${completedSteps + 1} of ${steps.length}`;
+      instructionOutput.textContent = steps[completedSteps];
+    }
+
+    function updateGameState(state) {
+      if (!state || typeof state.status !== "string" || !Number.isInteger(state.currentLevel)) {
+        throw new TypeError("Tutorial requires a valid game state.");
+      }
+
+      isLevelOnePlaying = state.status === "playing" && state.currentLevel === 1;
+      render();
+    }
+
+    function recordMovement() {
+      if (isLevelOnePlaying && completedSteps === 0) {
+        completedSteps = 1;
+        render();
+      }
+    }
+
+    function recordOrbCollection() {
+      if (isLevelOnePlaying && completedSteps === 1) {
+        completedSteps = 2;
+        render();
+      }
+    }
+
+    function getState() {
+      return Object.freeze({
+        completedSteps,
+        totalSteps: steps.length,
+        complete: completedSteps === steps.length,
+        currentStep: completedSteps < steps.length ? completedSteps + 1 : null
+      });
+    }
+
+    return Object.freeze({
+      updateGameState,
+      recordMovement,
+      recordOrbCollection,
+      getState
+    });
+  }
+
+  window.orbCollectorUI = Object.freeze({
+    createHudUpdater,
+    createTutorialTracker
+  });
 })();

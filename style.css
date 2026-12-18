@@ -60,7 +60,8 @@ h1 {
   grid-template-areas:
     "hud"
     "canvas"
-    "controls";
+    "controls"
+    "tutorial";
   gap: 1rem;
   padding: clamp(0.85rem, 3vw, 1.5rem);
   overflow: hidden;
@@ -129,6 +130,37 @@ h1 {
   flex-wrap: wrap;
   justify-content: center;
   gap: 0.75rem;
+}
+
+#tutorial-panel {
+  grid-area: tutorial;
+  padding: 0.85rem 1rem;
+  border: 1px solid rgba(98, 239, 255, 0.18);
+  border-radius: 0.75rem;
+  background: rgba(7, 12, 27, 0.56);
+}
+
+#tutorial-panel[hidden] {
+  display: none;
+}
+
+#tutorial-panel h2 {
+  margin: 0 0 0.35rem;
+  color: var(--color-cyan);
+  font-size: 0.78rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+#tutorial-panel p {
+  margin: 0.2rem 0 0;
+  color: var(--color-muted);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+#tutorial-step {
+  font-weight: 700;
 }
 
 button {
