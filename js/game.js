@@ -5,7 +5,7 @@
     initialLevel: 1,
     levelCount: 2,
     initialScore: 0,
-    initialTimer: 0,
+    timeLimitSeconds: 60,
     maxDeltaTimeSeconds: 0.1,
     scanCycleSeconds: 8,
     player: Object.freeze({
@@ -76,7 +76,7 @@
     status: GAME_STATES.MENU,
     currentLevel: GAME_CONFIG.initialLevel,
     score: GAME_CONFIG.initialScore,
-    timer: GAME_CONFIG.initialTimer
+    timer: GAME_CONFIG.timeLimitSeconds
   };
   const stateListeners = new Set();
   let player = null;
@@ -127,7 +127,7 @@
     gameState.status = GAME_STATES.MENU;
     gameState.currentLevel = GAME_CONFIG.initialLevel;
     gameState.score = GAME_CONFIG.initialScore;
-    gameState.timer = GAME_CONFIG.initialTimer;
+    gameState.timer = GAME_CONFIG.timeLimitSeconds;
     keyboardInput.clear();
     if (player) {
       player.reset();
@@ -279,10 +279,15 @@
       return;
     }
 
-    const previousWholeSecond = Math.floor(gameState.timer);
-    gameState.timer += Math.min(deltaTime, GAME_CONFIG.maxDeltaTimeSeconds);
+    const previousDisplayedSecond = Math.ceil(gameState.timer);
+    gameState.timer = Math.max(
+      0,
+      gameState.timer - Math.min(deltaTime, GAME_CONFIG.maxDeltaTimeSeconds)
+    );
 
-    if (Math.floor(gameState.timer) !== previousWholeSecond) {
+    if (gameState.timer === 0) {
+      transitionTo(GAME_STATES.LOST);
+    } else if (Math.ceil(gameState.timer) !== previousDisplayedSecond) {
       notifyStateChange();
     }
   }
@@ -449,9 +454,12 @@
   function animationFrame(timestamp) {
     const deltaTime = previousFrameTime === null
       ? 0
-      : Math.min(
-        (timestamp - previousFrameTime) / 1000,
-        GAME_CONFIG.maxDeltaTimeSeconds
+      : Math.max(
+        0,
+        Math.min(
+          (timestamp - previousFrameTime) / 1000,
+          GAME_CONFIG.maxDeltaTimeSeconds
+        )
       );
     previousFrameTime = timestamp;
 

@@ -25,7 +25,7 @@
       throw new RangeError("HUD timer must be a non-negative finite number.");
     }
 
-    const wholeSeconds = Math.floor(timer);
+    const wholeSeconds = Math.ceil(timer);
     const minutes = Math.floor(wholeSeconds / 60);
     const seconds = String(wholeSeconds % 60).padStart(2, "0");
 
